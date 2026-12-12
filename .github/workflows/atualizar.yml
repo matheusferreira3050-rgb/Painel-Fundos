@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "fundos.yaml"
+      - "fundos_previdencia.yaml"
       - "docs/**"
       - "scripts/**"
       - ".github/workflows/**"
