@@ -21,7 +21,8 @@
       <div class="carimbo" id="carimbo">Carregando…</div>
     </div>
     <nav class="abas" role="tablist">
-      <button role="tab" class="aba ativa" data-aba="rent">Rentabilidade</button>
+      <button role="tab" class="aba ativa" data-aba="rent" data-grade="555">Rentabilidade</button>
+      <button role="tab" class="aba" data-aba="rent" data-grade="prev">Previdência</button>
       <button role="tab" class="aba" data-aba="fundos">Fundos</button>
       <button role="tab" class="aba" data-aba="metodo">Metodologia</button>
     </nav>
@@ -30,6 +31,7 @@
   <main>
     <!-- ===================== RENTABILIDADE ===================== -->
     <section id="aba-rent" class="painel ativo">
+      <p class="nota intro-grade" id="intro-prev" hidden>Fundos em que os planos de previdência (PGBL/VGBL) da grade investem. A rentabilidade é a da cota do fundo informada à CVM: líquida das taxas do fundo, antes do IR e sem a taxa de carregamento do plano. A busca também encontra o nome do plano.</p>
       <div class="filtros">
         <input id="busca" type="search" placeholder="Buscar por nome ou CNPJ" autocomplete="off">
         <label class="chave-gu" title="Mostra o retorno equivalente bruto dos fundos isentos de IR">
@@ -71,7 +73,7 @@
     <section id="aba-fundos" class="painel">
       <div class="tabela-wrap">
         <table class="tabela simples">
-          <thead><tr><th class="txt">Fundo</th><th class="txt">CNPJ</th><th class="txt">Categoria Itaú</th><th class="txt">Classe CVM</th><th class="txt">Distribuição</th><th class="txt">IR</th><th class="txt">Situação</th><th>Última cota</th><th>Histórico desde</th></tr></thead>
+          <thead><tr><th class="txt">Fundo</th><th class="txt">CNPJ</th><th class="txt">Grade</th><th class="txt">Categoria Itaú</th><th class="txt">Classe CVM</th><th class="txt">Distribuição</th><th class="txt">IR</th><th class="txt">Situação</th><th>Última cota</th><th>Histórico desde</th></tr></thead>
           <tbody id="corpo-fundos"></tbody>
         </table>
       </div>
@@ -95,6 +97,8 @@
         <p>Os retornos são líquidos de taxas de administração e performance (já descontadas na cota) e brutos de impostos.</p>
         <h2>Gross-up dos fundos isentos</h2>
         <p>Fundos de debêntures incentivadas (Lei 12.431) são isentos de IR para pessoa física, enquanto os demais pagam IR no resgate. Para comparar os dois na mesma base, a opção <em>Gross-up dos isentos</em> mostra o retorno bruto que um fundo tributado precisaria entregar para chegar ao mesmo resultado líquido: <strong>retorno ÷ (1 − alíquota)</strong>. Usamos a alíquota de <span class="aliq-txt">15%</span> (prazo acima de 2 anos). Valores com gross-up aparecem marcados com <span class="tag-gu">GU</span>.</p>
+        <h2>Previdência</h2>
+        <p>A aba <em>Previdência</em> mostra os fundos de investimento especialmente constituídos (FIE) e os fundos de cotas em que os planos PGBL e VGBL da grade aplicam. O retorno exibido é o da cota desses fundos, calculado da mesma forma que na aba Rentabilidade. Ele não inclui a taxa de carregamento do plano nem a tributação no resgate, que depende do regime escolhido (progressivo ou regressivo). Quando vários planos da grade usam o mesmo fundo, ele aparece uma vez, com os demais planos listados no detalhe.</p>
         <h2>Qualidade dos dados</h2>
         <p>O robô verifica os dados todos os dias. Se faltam cotas de um fundo na CVM por mais de 10 dias, os períodos que dependem dessas datas aparecem como “–”, em vez de um número calculado sobre uma base errada. Variações diárias muito fora do padrão do próprio fundo são sinalizadas: quando vários fundos da lista se movem juntos no mesmo dia, o caso é tratado como movimento de mercado; quando só um fundo se move, aparece um alerta para conferência. Os dados nunca são alterados: o painel mostra exatamente o que está na CVM.</p>
         <h2>Aviso importante</h2>

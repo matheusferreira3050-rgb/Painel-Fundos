@@ -12,7 +12,7 @@
   const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem storage */ } };
 
   const estado = {
-    resumo: null, categoria: "Todas", distribuicao: "Todas", classeCVM: "Todas", situacao: "Todas", busca: "",
+    resumo: null, grade: "555", categoria: "Todas", distribuicao: "Todas", classeCVM: "Todas", situacao: "Todas", busca: "",
     ordem: { col: "m12", asc: false }, cache: {}, sel: [], gu: ler("pf_gu", false),
   };
 
@@ -62,7 +62,10 @@
     $("#gu-aliq").textContent = `(IR ${aq})`;
     $$(".aliq-txt").forEach((e) => (e.textContent = aq));
     $("#gu").checked = estado.gu;
-    if (!R.fundos.some((f) => f.isento_ir)) $(".chave-gu").hidden = true;
+    if (!R.fundos.some((f) => gradesDe(f).includes("prev"))) abaDaGrade("prev").hidden = true;
+    if (location.hash === "#prev" && !abaDaGrade("prev").hidden) ativarAba(abaDaGrade("prev"));
+    $("#intro-prev").hidden = estado.grade !== "prev";
+    $(".chave-gu").hidden = !visiveis().some((f) => f.isento_ir);
     estado.sel = ler("pf_sel", []).filter((k) => R.fundos.some((f) => f.chave === k && visivel(f)));
     montarChips();
     desenharTabela();
@@ -72,10 +75,27 @@
   }
 
   // ------------------------------------------------------------ abas
-  $$(".aba").forEach((b) => b.addEventListener("click", () => {
+  function ativarAba(b) {
     $$(".aba").forEach((x) => x.classList.toggle("ativa", x === b));
     $$(".painel").forEach((p) => p.classList.toggle("ativo", p.id === "aba-" + b.dataset.aba));
-  }));
+    if (b.dataset.grade && b.dataset.grade !== estado.grade) trocarGrade(b.dataset.grade);
+    if (b.dataset.grade && $("#detalhe").hidden) history.replaceState(null, "", location.pathname + location.search + hashBase());
+  }
+  $$(".aba").forEach((b) => b.addEventListener("click", () => ativarAba(b)));
+
+  // grade 555 (aba Rentabilidade) ou grade de previdência (aba Previdência): mesma tabela, outra lista
+  const gradesDe = (f) => f.grades || ["555"];
+  const hashBase = () => (estado.grade === "prev" ? "#prev" : "");
+  function trocarGrade(g) {
+    estado.grade = g;
+    Object.assign(estado, { categoria: "Todas", distribuicao: "Todas", classeCVM: "Todas", situacao: "Todas" });
+    if (!estado.resumo) return;
+    $("#intro-prev").hidden = g !== "prev";
+    $(".chave-gu").hidden = !visiveis().some((f) => f.isento_ir);
+    montarChips();
+    desenharTabela();
+  }
+  const abaDaGrade = (g) => $(`.aba[data-grade="${g}"]`);
 
   // ------------------------------------------------------------ tabela principal
   const visivel = (f) => f.ativo && f.ultima_data && (f.status === "ok" || f.status === "defasado");
@@ -86,7 +106,7 @@
     if (s.startsWith("ABERTO")) return s.split("|")[1]?.trim().toLowerCase() || "";
     return s === "FECHADO" ? "fechado p/ aplicação" : s.toLowerCase();
   };
-  const visiveis = () => estado.resumo.fundos.filter(visivel);
+  const visiveis = () => estado.resumo.fundos.filter((f) => visivel(f) && gradesDe(f).includes(estado.grade));
 
   function montarChips() {
     const chips = (alvo, valores, atual, onClick) => {
@@ -143,7 +163,8 @@
       (estado.distribuicao === "Todas" || f.distribuicao === estado.distribuicao) &&
       (estado.classeCVM === "Todas" || f.classe_cvm === estado.classeCVM) &&
       (estado.situacao === "Todas" || (estado.situacao === "Abertos para aplicação") === aberto(f)) &&
-      (!q || f.nome.toLowerCase().includes(q) || (qd && f.cnpj.replace(/\D/g, "").includes(qd))));
+      (!q || f.nome.toLowerCase().includes(q) || (f.planos || []).some((p) => p.toLowerCase().includes(q)) ||
+        (qd.length >= 3 && f.cnpj.replace(/\D/g, "").includes(qd))));
     const { col, asc } = estado.ordem;
     lista.sort((a, b) => {
       const va = valorCol(a, col), vb = valorCol(b, col);
@@ -239,6 +260,7 @@
       return `<tr>
         <td class="txt">${esc(f.nome)}</td>
         <td class="txt mono">${esc(f.cnpj)}${f.subclasse ? `<br><span class="meta-fundo">subclasse ${esc(f.subclasse)}</span>` : ""}</td>
+        <td class="txt">${gradesDe(f).map((g) => (g === "prev" ? "Previdência" : "555")).join(" + ")}</td>
         <td class="txt">${esc(f.categoria)}</td>
         <td class="txt">${esc(f.classe_cvm || "–")}</td>
         <td class="txt">${esc(f.distribuicao || "–")}</td>
@@ -263,7 +285,7 @@
     $("#veu").hidden = true;
     $("#detalhe").hidden = true;
     document.body.style.overflow = "";
-    history.replaceState(null, "", location.pathname + location.search);
+    history.replaceState(null, "", location.pathname + location.search + hashBase());
   }
   $("#fechar").addEventListener("click", fechar);
   $("#veu").addEventListener("click", fechar);
@@ -297,6 +319,7 @@
   async function abrirFundo(ch) {
     const f = estado.resumo.fundos.find((x) => x.chave === ch);
     if (!f || !f.ultima_data) return;
+    if (!gradesDe(f).includes(estado.grade) && $(".aba.ativa")?.dataset.aba === "rent") ativarAba(abaDaGrade(gradesDe(f)[0]));
     abrirPainel(`<div class="det-cat">${esc(f.categoria)}${f.distribuicao ? " · " + esc(f.distribuicao) : ""}${f.isento_ir ? ' · <span class="tag-isento">isento IR</span>' : ""}</div>
       <h2>${esc(f.nome)}</h2>
       <div class="det-cnpj">CNPJ ${esc(f.cnpj)}${f.subclasse ? " · subclasse " + esc(f.subclasse) : ""} · cota de ${dataBR(f.ultima_data)}</div>`,
@@ -318,6 +341,7 @@
       linhaCad("Resgate", c.resgate), linhaCad("Aplicação mínima", c.aplicacao_minima),
       linhaCad("Público-alvo", c.publico_alvo), linhaCad("Início", c.data_inicio ? dataBR(c.data_inicio) : null),
       linhaCad("Subclasse", c.subclasse_nome), linhaCad("Observação", c.observacao),
+      linhaCad("Outros planos da grade", (f.planos || []).join(" · ")),
     ].join("");
 
     $("#det-corpo").innerHTML = `
@@ -595,6 +619,6 @@
     el.innerHTML = cab + `<tbody>${linhas}</tbody>`;
   }
 
-  window.addEventListener("hashchange", () => { if (!location.hash) fechar(); });
+  window.addEventListener("hashchange", () => { if (!location.hash || location.hash === "#prev") fechar(); });
   carregar();
 })();
