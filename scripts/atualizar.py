@@ -2,7 +2,7 @@
 """
 Robô de atualização do Painel de Fundos (v2).
 
-1. Lê a lista de fundos em fundos.yaml
+1. Lê a lista de fundos em fundos.yaml (grade 555) e fundos_previdencia.yaml (previdência)
 2. Baixa o cadastro da CVM (gestor, administrador, subclasses, classificação ANBIMA, taxas)
 3. Baixa os Informes Diários da CVM e guarda só os CNPJs da lista
 4. Baixa o CDI diário do Banco Central (SGS, série 12)
@@ -31,6 +31,7 @@ import yaml
 
 RAIZ = Path(__file__).resolve().parent.parent
 ARQ_CONFIG = RAIZ / "fundos.yaml"
+ARQ_CONFIG_PREV = RAIZ / "fundos_previdencia.yaml"   # grade de previdência (aba Previdência)
 DIR_DADOS = RAIZ / "data"
 ARQ_COTAS = DIR_DADOS / "cotas.csv.gz"
 ARQ_COTAS_ANTIGO = DIR_DADOS / "cotas.csv"
@@ -114,32 +115,48 @@ def dbr(d) -> str:
 
 # --------------------------------------------------------------------------- configuração
 def ler_config() -> tuple[dict, list[dict]]:
+    """Lê fundos.yaml (grade 555) e, se existir, fundos_previdencia.yaml (grade de previdência)."""
     with open(ARQ_CONFIG, encoding="utf-8") as f:
         cfg = yaml.safe_load(f) or {}
     geral = cfg.get("configuracao", {}) or {}
-    fundos, vistos = [], set()
-    for item in cfg.get("fundos", []) or []:
-        if not item or not item.get("cnpj"):
-            continue
-        sub = str(item.get("subclasse") or "").strip() or None
-        cnpj = so_digitos(item["cnpj"])
-        ch = chave_fundo(cnpj, sub)
-        if ch in vistos:
-            log(f"AVISO: CNPJ repetido em fundos.yaml ignorado: {item['cnpj']}")
-            continue
-        vistos.add(ch)
-        txt = lambda k: (str(item.get(k)).strip() if item.get(k) not in (None, "") else None)
-        fundos.append({
-            "chave": ch, "cnpj": cnpj, "subclasse": sub, "sub_efetiva": sub,
-            "nome": str(item.get("nome") or formatar_cnpj(cnpj)),
-            "categoria": str(item.get("categoria") or "Outros"),
-            "distribuicao": txt("distribuicao"),
-            "ativo": bool(item.get("ativo", True)),
-            "isento_ir": bool(item.get("isento_ir", False)),
-            "manual": {k: txt(k) for k in ("gestor", "taxa_adm", "taxa_perf", "resgate",
-                                          "aplicacao_minima", "observacao")},
-            "status_comercial": txt("status"),
-        })
+    listas = [("555", ARQ_CONFIG.name, cfg.get("fundos", []) or [])]
+    if ARQ_CONFIG_PREV.exists():
+        with open(ARQ_CONFIG_PREV, encoding="utf-8") as f:
+            listas.append(("prev", ARQ_CONFIG_PREV.name, (yaml.safe_load(f) or {}).get("fundos", []) or []))
+    fundos, vistos = [], {}
+    for grade, arquivo, itens in listas:
+        for item in itens:
+            if not item or not item.get("cnpj"):
+                continue
+            sub = str(item.get("subclasse") or "").strip() or None
+            cnpj = so_digitos(item["cnpj"])
+            ch = chave_fundo(cnpj, sub)
+            if ch in vistos:
+                anterior = vistos[ch]
+                if grade not in anterior["grades"]:  # mesmo fundo nas duas grades: aparece nas duas abas
+                    anterior["grades"].append(grade)
+                else:
+                    log(f"AVISO: CNPJ repetido em {arquivo} ignorado: {item['cnpj']}")
+                continue
+            txt = lambda k: (str(item.get(k)).strip() if item.get(k) not in (None, "") else None)
+            planos = item.get("planos") or []
+            f = {
+                "chave": ch, "cnpj": cnpj, "subclasse": sub, "sub_efetiva": sub,
+                "nome": str(item.get("nome") or formatar_cnpj(cnpj)),
+                "categoria": str(item.get("categoria") or "Outros"),
+                "distribuicao": txt("distribuicao"),
+                "ativo": bool(item.get("ativo", True)),
+                "isento_ir": bool(item.get("isento_ir", False)),
+                "manual": {k: txt(k) for k in ("gestor", "taxa_adm", "taxa_perf", "resgate",
+                                              "aplicacao_minima", "observacao")},
+                "status_comercial": txt("status"),
+                "grades": [grade],
+                "planos": [str(p).strip() for p in (planos if isinstance(planos, list) else [planos]) if str(p).strip()],
+            }
+            vistos[ch] = f
+            fundos.append(f)
+    n_prev = sum("prev" in f["grades"] for f in fundos)
+    log(f"Lista: {len(fundos) - n_prev} fundos na grade 555, {n_prev} na grade de previdência")
     return geral, fundos
 
 
@@ -683,6 +700,7 @@ def gerar_site(geral: dict, fundos: list[dict], cotas: pd.DataFrame, cdi: pd.Dat
             "subclasse": f["sub_efetiva"], "nome": f["nome"], "categoria": f["categoria"],
             "distribuicao": f["distribuicao"], "ativo": f["ativo"], "isento_ir": f["isento_ir"],
             "status_comercial": f["status_comercial"],
+            "grades": f["grades"], "planos": f["planos"],
             "classe_cvm": classe_cvm(info),
             "cadastro": info, "alertas": [],
         }
